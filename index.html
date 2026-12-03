@@ -6,6 +6,7 @@
 <title>BalansCheck — есептілікті PDF-тен алу және тексеру</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&family=Montserrat:wght@600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f2f3fb;--card:#fff;--ink:#0e1430;--mut:#596083;--line:#dde0f0;--acc:#2f3fe0;--onacc:#fff;--hero:#2332c8;--ok:#0b8f63;--okbg:#d9f6ea;--bad:#d62b1f;--badbg:#fde3e0;--warn:#8a5a00;--warnbg:#fff0cf;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0e22;--card:#141a36;--ink:#e8ebff;--mut:#98a0cc;--line:#262e57;--acc:#8b97ff;--onacc:#0a0e22;--hero:#17207f;--ok:#4be0a8;--okbg:#0f3328;--bad:#ff8479;--badbg:#411a1a;--warn:#f2c46a;--warnbg:#3a2d10}}
@@ -89,7 +90,7 @@ td.n,th.n{text-align:right;font:500 13px "IBM Plex Mono",monospace;white-space:n
 <div id="verdict"></div><div class="stats" id="stats"></div><div class="kpis" id="kpi"></div>
 <div class="card"><h2>Арифметикалық тексеру</h2><div class="tw"><table id="chk"></table></div></div>
 <div class="card"><h2>PDF-тен алынған көрсеткіштер</h2><div class="tw"><table id="ext"></table></div>
-<div class="row"><button class="p" id="bj">JSON жүктеу</button><button id="bc">CSV жүктеу</button></div></div>
+<div class="row"><button class="p" id="bx">Excel жүктеу (.xlsx)</button><button id="bj">JSON жүктеу</button><button id="bc">CSV жүктеу</button></div></div>
 </div>
 <div class="card"><details><summary>Алынған мәтінді көру немесе қолмен өңдеу</summary><textarea id="txt" spellcheck="false" placeholder="Бап атауы [Tab] ағымдағы жыл [Tab] өткен жыл"></textarea></details></div>
 <h2 style="margin-top:26px">Компанияға не береді</h2>
@@ -297,6 +298,29 @@ $('#demo').onclick=()=>{$('#txt').value=DEMO;$('#msg').textContent='Демода
 $('#run').onclick=()=>{if(!$('#txt').value.trim()){$('#msg').textContent='Алдымен PDF жүктеңіз немесе мәтін қойыңыз.';return}analyze()};
 $('#bj').onclick=()=>{const r=window.__res;dl('financials.json',JSON.stringify({reliability:r.rel,items:Object.fromEntries(Object.entries(r.V).map(([k,x])=>[k,{label:LABEL[k],current:x.v[0],prior:x.v[1],derived:{current:isDerived(x,0),prior:isDerived(x,1)}}])),checks:r.R},null,2),'application/json')};
 $('#bc').onclick=()=>{const r=window.__res;let c='\ufeffkey,label,current,prior,source\n'+Object.entries(r.V).map(([k,x])=>[k,'"'+LABEL[k]+'"',x.v[0]??'',x.v[1]??'',fieldSource(x).label].join(',')).join('\n');dl('financials.csv',c,'text/csv')};
+$('#bx').onclick=()=>{
+  const r=window.__res;
+  if(!r){$('#msg').textContent='Алдымен талдау жүргізіңіз.';return}
+  if(!window.XLSX){$('#msg').textContent='Excel экспорты жүктелмеді. Интернет байланысын тексеріп, бетті жаңартыңыз.';return}
+  const items=[
+    ['Кілт','Көрсеткіш','Ағымдағы жыл','Өткен жыл','Дерек көзі'],
+    ...Object.entries(r.V).map(([k,x])=>[
+      k,LABEL[k]||k,x.v[0]??'',x.v[1]??'',fieldSource(x).label
+    ])
+  ];
+  const checks=[
+    ['Теңдік','Кезең','Күйі','Сол жағы','Оң жағы','Айырма'],
+    ...r.R.map(x=>[
+      x.name,x.p?'Өткен жыл':'Ағымдағы жыл',
+      x.st==='ok'?'Сәйкес':x.st==='bad'?'Сәйкессіздік':'Дерек жоқ',
+      x.L??'',x.S??'',x.diff??''
+    ])
+  ];
+  const workbook=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(items),'Көрсеткіштер');
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet(checks),'Тексерулер');
+  XLSX.writeFile(workbook,'financials.xlsx');
+};
 </script>
 <script>
 const _render=render;

@@ -76,8 +76,13 @@ function parseAmount(value) {
   const commaCount = (number.match(/,/g) || []).length;
   const dotCount = (number.match(/\./g) || []).length;
 
-  // 1,234,567 немесе 1.234.567
-  if (commaCount > 1 || dotCount > 1) {
+  if (commaCount > 0 && dotCount > 0) {
+    const decimalIndex = Math.max(number.lastIndexOf(","), number.lastIndexOf("."));
+    number =
+      number.slice(0, decimalIndex).replace(/[,.]/g, "") +
+      "." +
+      number.slice(decimalIndex + 1);
+  } else if (commaCount > 1 || dotCount > 1) {
     number = number.replace(/[,.]/g, "");
   } else if (commaCount === 1 && dotCount === 0) {
     const parts = number.split(",");
